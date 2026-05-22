@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskFlow — Collaborative Task Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   DESIGN SYSTEM
+   ============================================================ */
+:root {
+  --bg:        #05060a;
+  --bg1:       #0c0e14;
+  --bg2:       #12151e;
+  --bg3:       #181c28;
+  --border:    rgba(255,255,255,.07);
+  --border2:   rgba(255,255,255,.12);
+  --accent:    #3d7eff;
+  --accent-g:  #00e5a0;
+  --accent-y:  #ffb830;
+  --accent-r:  #ff4d6a;
+  --accent-p:  #a855f7;
+  --text:      #e2e6f0;
+  --text2:     #7c8499;
+  --text3:     #3a3f52;
+  --radius:    10px;
+  --radius-lg: 16px;
+  --shadow:    0 8px 32px rgba(0,0,0,.5);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Grid lines background */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(61,126,255,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61,126,255,.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ============================================================
+   TYPOGRAPHY & UTILITIES
+   ============================================================ */
+.mono { font-family: 'JetBrains Mono', monospace; }
+.hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px; border-radius: var(--radius);
+  font-family: 'Space Grotesk', sans-serif; font-weight: 600;
+  font-size: .875rem; cursor: pointer; border: none;
+  transition: all .18s; text-decoration: none; white-space: nowrap;
+  position: relative; overflow: hidden;
+}
+.btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: rgba(255,255,255,0); transition: background .18s;
+}
+.btn:hover::after { background: rgba(255,255,255,.06); }
+.btn:active { transform: scale(.98); }
+
+.btn-primary {
+  background: var(--accent); color: #fff;
+  box-shadow: 0 0 20px rgba(61,126,255,.35);
+}
+.btn-primary:hover { box-shadow: 0 0 28px rgba(61,126,255,.5); }
+
+.btn-ghost {
+  background: var(--bg3); color: var(--text);
+  border: 1px solid var(--border2);
+}
+.btn-ghost:hover { border-color: rgba(255,255,255,.25); }
+
+.btn-danger {
+  background: rgba(255,77,106,.15); color: var(--accent-r);
+  border: 1px solid rgba(255,77,106,.25);
+}
+.btn-sm { padding: 6px 13px; font-size: .8rem; }
+.btn-full { width: 100%; justify-content: center; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ============================================================
+   FORMS
+   ============================================================ */
+label.lbl { display: block; font-size: .78rem; color: var(--text2); margin-bottom: 5px; font-weight: 500; letter-spacing: .02em; }
+.inp, .sel, .ta {
+  width: 100%; background: var(--bg1);
+  border: 1px solid var(--border2); border-radius: var(--radius);
+  padding: 10px 14px; color: var(--text);
+  font-size: .875rem; outline: none;
+  transition: border-color .15s, box-shadow .15s;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.inp:focus, .sel:focus, .ta:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(61,126,255,.15);
+}
+.inp.err { border-color: var(--accent-r); box-shadow: 0 0 0 3px rgba(255,77,106,.1); }
+.ta { resize: vertical; min-height: 78px; }
+.sel option { background: var(--bg2); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.frow { margin-bottom: 14px; }
+.errmsg { font-size: .78rem; color: var(--accent-r); margin-top: 5px; display: none; }
+.errmsg.show { display: block; }
+
+/* ============================================================
+   LOADER
+   ============================================================ */
+#loader {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; z-index: 9999; gap: 16px;
+}
+.spin {
+  width: 38px; height: 38px;
+  border: 2.5px solid var(--border2);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loader p { font-size: .82rem; color: var(--text2); }
+
+/* ============================================================
+   OFFLINE BAR
+   ============================================================ */
+#offBar {
+  display: none; position: sticky; top: 0; z-index: 200;
+  background: rgba(255,184,48,.08); border-bottom: 1px solid rgba(255,184,48,.2);
+  color: var(--accent-y); font-size: .8rem; padding: 8px 16px;
+  text-align: center; font-weight: 500;
+}
+#offBar.show { display: block; }
+
+/* ============================================================
+   NAV
+   ============================================================ */
+nav {
+  position: sticky; top: 0; z-index: 100; height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  background: rgba(5,6,10,.92); backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.logo {
+  font-weight: 700; font-size: 1.15rem; letter-spacing: -.03em;
+  cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: 8px;
+}
+.logo-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+.nav-r { display: flex; align-items: center; gap: 10px; }
+.live-badge {
+  display: flex; align-items: center; gap: 5px;
+  background: rgba(0,229,160,.08); border: 1px solid rgba(0,229,160,.2);
+  color: var(--accent-g); border-radius: 100px;
+  padding: 3px 10px; font-size: .72rem; font-weight: 600; letter-spacing: .02em;
+}
+.ldot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-g); animation: pulse 2s infinite; }
+.user-btn {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 100px; padding: 4px 12px 4px 4px;
+  cursor: pointer; transition: all .15s; font-size: .82rem;
+}
+.user-btn:hover { border-color: rgba(255,255,255,.2); }
+.uav {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .65rem; font-weight: 700;
+}
+
+/* user dropdown */
+.udrop {
+  position: absolute; top: 62px; right: 16px;
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: var(--radius-lg); padding: 6px;
+  min-width: 190px; z-index: 150;
+  box-shadow: var(--shadow); display: none;
+}
+.udrop.open { display: block; }
+.udrop-head { padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.udrop-name { font-size: .88rem; font-weight: 600; }
+.udrop-sub { font-size: .72rem; color: var(--text2); }
+.udrop-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 8px;
+  font-size: .82rem; color: var(--text2); cursor: pointer; transition: .15s;
+}
+.udrop-item:hover { background: var(--bg3); color: var(--text); }
+.udrop-item.danger:hover { color: var(--accent-r); }
+
+/* ============================================================
+   AUTH PAGE
+   ============================================================ */
+#authPage {
+  min-height: calc(100vh - 56px);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(61,126,255,.08) 0%, transparent 60%);
+}
+.auth-card {
+  background: var(--bg1); border: 1px solid var(--border2);
+  border-radius: var(--radius-lg); padding: 32px;
+  width: 420px; max-width: 100%;
+  animation: fadeUp .35s ease;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+.auth-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; margin-bottom: 4px; }
+.auth-sub { font-size: .875rem; color: var(--text2); margin-bottom: 24px; line-height: 1.5; }
+.auth-switch { text-align: center; margin-top: 16px; font-size: .83rem; color: var(--text2); }
+.auth-switch a { color: var(--accent); cursor: pointer; font-weight: 500; }
+.divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; color: var(--text3); font-size: .75rem; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ============================================================
+   APP SHELL
+   ============================================================ */
+#appPage { display: none; }
+.shell {
+  display: grid; grid-template-columns: 200px 1fr;
+  min-height: calc(100vh - 56px);
+}
+@media(max-width: 768px) {
+  .shell { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+}
+
+/* ============================================================
+   SIDEBAR
+   ============================================================ */
+.sidebar {
+  background: var(--bg1); border-right: 1px solid var(--border);
+  padding: 16px 0; position: sticky; top: 56px;
+  height: calc(100vh - 56px); overflow-y: auto;
+}
+.sb-sec { padding: 0 8px 16px; }
+.sb-lbl {
+  font-size: .65rem; text-transform: uppercase; letter-spacing: .12em;
+  color: var(--text3); padding: 0 8px; margin-bottom: 4px; font-weight: 600;
+}
+.sb-link {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 8px; color: var(--text2);
+  font-size: .83rem; cursor: pointer; transition: .15s; margin-bottom: 1px;
+  user-select: none;
+}
+.sb-link:hover { background: var(--bg3); color: var(--text); }
+.sb-link.on { background: rgba(61,126,255,.12); color: var(--accent); }
+.sb-link .ico { font-size: 15px; width: 18px; text-align: center; }
+.sb-count {
+  margin-left: auto; border-radius: 100px;
+  padding: 1px 7px; font-size: .68rem; font-weight: 600;
+}
+.sb-count { background: var(--bg3); color: var(--text2); }
+.sb-count.r { background: rgba(255,77,106,.12); color: var(--accent-r); }
+.sb-count.b { background: rgba(61,126,255,.12); color: var(--accent); }
+.sb-div { height: 1px; background: var(--border); margin: 4px 8px 16px; }
+
+/* team members */
+.tmember { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 8px; }
+.tav {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .6rem; font-weight: 700; flex-shrink: 0;
+}
+.ta-b { background: rgba(61,126,255,.2); color: var(--accent); }
+.ta-p { background: rgba(168,85,247,.2); color: var(--accent-p); }
+.ta-g { background: rgba(0,229,160,.2); color: var(--accent-g); }
+.ta-y { background: rgba(255,184,48,.2); color: var(--accent-y); }
+.ta-r { background: rgba(255,77,106,.2); color: var(--accent-r); }
+.tname { font-size: .78rem; }
+.trole { font-size: .65rem; color: var(--text2); }
+.tonline { width: 5px; height: 5px; border-radius: 50%; background: var(--accent-g); margin-left: auto; flex-shrink: 0; }
+
+/* ============================================================
+   TOOLBAR
+   ============================================================ */
+.toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  background: var(--bg1); position: sticky; top: 56px; z-index: 50;
+}
+.toolbar-title { font-size: 1rem; font-weight: 700; letter-spacing: -.02em; margin-right: 4px; }
+.sp { flex: 1; }
+.search-wrap {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--bg); border: 1px solid var(--border2);
+  border-radius: var(--radius); padding: 7px 12px; width: 185px;
+  transition: border-color .15s;
+}
+.search-wrap:focus-within { border-color: var(--accent); }
+.search-wrap input {
+  background: none; border: none; outline: none;
+  color: var(--text); font-size: .82rem; width: 100%;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.search-wrap input::placeholder { color: var(--text3); }
+.search-ico { color: var(--text3); font-size: 14px; }
+.pf-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 7px 12px; border-radius: var(--radius);
+  background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text2); font-size: .78rem; cursor: pointer;
+  transition: .15s; font-family: 'Space Grotesk', sans-serif; font-weight: 500;
+}
+.pf-btn:hover { color: var(--text); border-color: var(--border2); }
+.pf-btn.on { border-color: var(--accent); color: var(--accent); background: rgba(61,126,255,.08); }
+
+/* ============================================================
+   KANBAN BOARD
+   ============================================================ */
+.board-area { padding: 16px; overflow-x: auto; }
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(230px, 1fr));
+  gap: 12px; min-width: 840px;
+}
+
+/* column */
+.col {
+  background: var(--bg1); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); display: flex; flex-direction: column;
+  transition: border-color .2s;
+}
+.col.drag-active { border-color: var(--accent); }
+.col-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-bottom: 1px solid var(--border);
+}
+.col-label { display: flex; align-items: center; gap: 7px; font-size: .82rem; font-weight: 600; }
+.cdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.col-cnt {
+  background: var(--bg3); border-radius: 100px;
+  padding: 1px 7px; font-size: .68rem; color: var(--text2);
+}
+.col-add {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: var(--bg3); border: none; color: var(--text2);
+  cursor: pointer; font-size: 1.1rem; display: flex; align-items: center;
+  justify-content: center; transition: .15s;
+}
+.col-add:hover { background: var(--border2); color: var(--text); }
+.col-body {
+  padding: 10px; flex: 1; display: flex; flex-direction: column;
+  gap: 8px; min-height: 80px; transition: background .15s;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.col-body.dover { background: rgba(61,126,255,.05); }
+.col-ft { padding: 0 10px 10px; }
+.add-row {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px; border-radius: 8px; width: 100%;
+  background: none; border: 1px dashed var(--border);
+  color: var(--text3); font-size: .78rem; cursor: pointer;
+  transition: .15s; font-family: 'Space Grotesk', sans-serif;
+}
+.add-row:hover { border-color: var(--accent); color: var(--accent); background: rgba(61,126,255,.04); }
+.empty-state { padding: 20px 10px; text-align: center; color: var(--text3); font-size: .78rem; }
+
+/* ============================================================
+   TASK CARD
+   ============================================================ */
+.card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px;
+  cursor: grab; position: relative; overflow: hidden;
+  transition: border-color .18s, transform .18s, box-shadow .18s;
+  animation: fadeUp .22s ease;
+}
+.card:hover {
+  border-color: var(--border2);
+  box-shadow: 0 4px 20px rgba(0,0,0,.4);
+  transform: translateY(-1px);
+}
+.card.dragging { opacity: .35; cursor: grabbing; transform: rotate(1deg); }
+.card-accent {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+}
+.card-labels { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 7px; }
+.tag {
+  padding: 2px 8px; border-radius: 100px;
+  font-size: .63rem; font-weight: 600; letter-spacing: .02em;
+}
+.tag-b  { background: rgba(61,126,255,.15);  color: #6fa3ff; }
+.tag-p  { background: rgba(168,85,247,.15);  color: #c084fc; }
+.tag-g  { background: rgba(0,229,160,.15);   color: #34d399; }
+.tag-y  { background: rgba(255,184,48,.15);  color: #fbbf24; }
+.tag-r  { background: rgba(255,77,106,.15);  color: #f87171; }
+.card-title {
+  font-size: .855rem; font-weight: 500; line-height: 1.45;
+  margin-bottom: 8px; color: var(--text);
+}
+.prog-row { margin-bottom: 8px; }
+.prog-bar { height: 3px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 2px; transition: width .4s; }
+.prog-txt { font-size: .63rem; color: var(--text2); margin-top: 3px; font-family: 'JetBrains Mono', monospace; }
+.card-ft {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+}
+.due-lbl { font-size: .68rem; color: var(--text2); display: flex; align-items: center; gap: 4px; }
+.due-lbl.over { color: var(--accent-r); }
+.due-lbl.soon { color: var(--accent-y); }
+.card-acts { display: flex; gap: 3px; opacity: 0; transition: .15s; }
+.card:hover .card-acts { opacity: 1; }
+.ic {
+  width: 22px; height: 22px; border-radius: 6px; border: none;
+  background: var(--bg3); color: var(--text2); cursor: pointer;
+  font-size: .72rem; display: flex; align-items: center; justify-content: center;
+  transition: .15s;
+}
+.ic:hover { background: var(--border2); color: var(--text); }
+.ic.del:hover { background: rgba(255,77,106,.15); color: var(--accent-r); }
+.assignee-chip {
+  display: flex; align-items: center; gap: 4px;
+}
+.mini-av {
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .55rem; font-weight: 700; border: 1.5px solid var(--bg2);
+}
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+.overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.8); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity .18s; padding: 16px;
+}
+.overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--bg1); border: 1px solid var(--border2);
+  border-radius: var(--radius-lg); padding: 24px;
+  width: 480px; max-width: 100%; max-height: 90vh; overflow-y: auto;
+  transform: scale(.95) translateY(8px); transition: transform .18s;
+}
+.overlay.open .modal { transform: scale(1) translateY(0); }
+.modal-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.modal-title { font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; }
+.xbtn {
+  width: 28px; height: 28px; border-radius: 7px;
+  background: var(--bg3); border: none; color: var(--text2);
+  cursor: pointer; font-size: 1rem; display: flex; align-items: center;
+  justify-content: center; transition: .15s;
+}
+.xbtn:hover { background: var(--border2); color: var(--text); }
+.modal-ft { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* ============================================================
+   CONFIRM DIALOG
+   ============================================================ */
+.conf-ov {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(0,0,0,.85); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: .18s; padding: 16px;
+}
+.conf-ov.open { opacity: 1; pointer-events: all; }
+.conf-box {
+  background: var(--bg1); border: 1px solid var(--border2);
+  border-radius: var(--radius-lg); padding: 24px; width: 340px; max-width: 100%;
+}
+.conf-box h3 { font-size: .95rem; font-weight: 700; margin-bottom: 8px; }
+.conf-box p { font-size: .83rem; color: var(--text2); line-height: 1.55; margin-bottom: 20px; }
+.conf-ft { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+#toasts {
+  position: fixed; bottom: 20px; right: 20px; z-index: 500;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.toast {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: var(--radius); padding: 11px 14px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: .82rem; max-width: 300px;
+  box-shadow: var(--shadow); animation: slideIn .25s ease;
+  transition: opacity .3s; color: var(--text);
+}
+.toast.s { border-left: 3px solid var(--accent-g); }
+.toast.i { border-left: 3px solid var(--accent); }
+.toast.w { border-left: 3px solid var(--accent-y); }
+.toast.e { border-left: 3px solid var(--accent-r); }
+@keyframes slideIn { from{transform:translateX(110%);opacity:0} to{transform:translateX(0);opacity:1} }
+
+/* ============================================================
+   RANGE SLIDER
+   ============================================================ */
+input[type=range] {
+  width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div id="loader" role="status" aria-label="Loading TaskFlow">
+  <div class="spin"></div>
+  <p>Loading TaskFlow…</p>
+</div>
+
+<div id="offBar" role="alert">⚠️ You are offline — changes saved locally, will sync on reconnect</div>
+
+<nav role="navigation" aria-label="Main navigation">
+  <div class="logo" onclick="goHome()" tabindex="0" role="button" aria-label="TaskFlow home">
+    <div class="logo-dot" aria-hidden="true"></div>
+    TaskFlow
+  </div>
+  <div class="nav-r">
+    <div class="live-badge" id="liveBadge" aria-live="polite">
+      <span class="ldot" aria-hidden="true"></span>
+      <span id="liveText">Live</span>
+    </div>
+    <div class="user-btn hidden" id="userBtn" onclick="toggleDrop()" aria-haspopup="true" aria-expanded="false" tabindex="0" role="button">
+      <div class="uav" id="uavEl" aria-hidden="true">?</div>
+      <span id="uname"></span>
+      <span aria-hidden="true" style="color:var(--text2);font-size:.7rem">▾</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="navSignIn" onclick="showAuth()" aria-label="Sign in">Sign In</button>
+    <div class="udrop" id="udrop" role="menu">
+      <div class="udrop-head">
+        <div class="udrop-name" id="dname"></div>
+        <div class="udrop-sub" id="drole"></div>
+      </div>
+      <div class="udrop-item danger" onclick="doLogout()" role="menuitem" tabindex="0">🚪 Sign Out</div>
+    </div>
+  </div>
+</nav>
+
+<div id="authPage" role="main">
+  <div class="auth-card">
+
+    <div style="background:rgba(61,126,255,.07);border:1px solid rgba(61,126,255,.18);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;text-align:center">
+      <p style="font-size:.83rem;color:var(--text2);margin-bottom:10px;line-height:1.5">Jump in instantly — <strong style="color:var(--text);font-weight:600">no account needed</strong>.<br>Your tasks are saved in this browser.</p>
+      <button class="btn btn-primary btn-full" onclick="enterGuest()" style="background:rgba(61,126,255,.2);box-shadow:none;color:var(--accent);border:1px solid rgba(61,126,255,.3)">
+        ▶ Continue as Guest
+      </button>
+    </div>
+
+    <div class="divider">or create an account</div>
+
+    <div id="loginV">
+      <div class="auth-title">Welcome back</div>
+      <div class="auth-sub">Sign in to access your tasks</div>
+      <div class="frow">
+        <label class="lbl" for="li-u">Username</label>
+        <input class="inp" id="li-u" placeholder="your username" autocomplete="username" aria-required="true">
+      </div>
+      <div class="frow">
+        <label class="lbl" for="li-p">Password</label>
+        <input class="inp" id="li-p" type="password" placeholder="••••••••" autocomplete="current-password" aria-required="true">
+        <div class="errmsg" id="li-err" role="alert"></div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Sign In →</button>
+      <div class="auth-switch">No account? <a onclick="swV('signup')" tabindex="0" role="button">Sign up free</a></div>
+    </div>
+
+    <div id="signupV" class="hidden">
+      <div class="auth-title">Create account</div>
+      <div class="auth-sub">Register to keep your tasks across sessions</div>
+      <div class="row2">
+        <div class="frow">
+          <label class="lbl" for="su-fn">First name *</label>
+          <input class="inp" id="su-fn" placeholder="Ali" autocomplete="given-name" aria-required="true">
+        </div>
+        <div class="frow">
+          <label class="lbl" for="su-ln">Last name</label>
+          <input class="inp" id="su-ln" placeholder="Ahmed" autocomplete="family-name">
+        </div>
+      </div>
+      <div class="frow">
+        <label class="lbl" for="su-u">Username *</label>
+        <input class="inp" id="su-u" placeholder="ali_ahmed" autocomplete="username" aria-required="true">
+      </div>
+      <div class="frow">
+        <label class="lbl" for="su-p">Password * <span style="font-size:.68rem;color:var(--text3)">(min 6 chars)</span></label>
+        <input class="inp" id="su-p" type="password" placeholder="••••••••" autocomplete="new-password" aria-required="true">
+        <div class="errmsg" id="su-err" role="alert"></div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doSignup()">Create Account →</button>
+      <div class="auth-switch">Already registered? <a onclick="swV('login')" tabindex="0" role="button">Sign in</a></div>
+    </div>
+
+  </div>
+</div>
+
+<div id="appPage">
+  <div class="shell">
+
+    <aside class="sidebar" aria-label="Navigation sidebar">
+      <div class="sb-sec">
+        <div class="sb-lbl">Workspace</div>
+        <div class="sb-link on" id="sf-all" onclick="sideF('all',this)" tabindex="0" role="button" aria-pressed="true">
+          <span class="ico" aria-hidden="true">⊞</span> All Tasks
+          <span class="sb-count b" id="cnt-all">0</span>
+        </div>
+        <div class="sb-link" id="sf-overdue" onclick="sideF('overdue',this)" tabindex="0" role="button" aria-pressed="false">
+          <span class="ico" aria-hidden="true">⚑</span> Overdue
+          <span class="sb-count r" id="cnt-over">0</span>
+        </div>
+        <div class="sb-link" id="sf-today" onclick="sideF('today',this)" tabindex="0" role="button" aria-pressed="false">
+          <span class="ico" aria-hidden="true">◷</span> Due Today
+          <span class="sb-count" id="cnt-today">0</span>
+        </div>
+      </div>
+      <div class="sb-div"></div>
+      <div class="sb-sec">
+        <div class="sb-lbl">Labels</div>
+        <div class="sb-link" onclick="sideF('frontend',this)" tabindex="0" role="button"><span style="color:var(--accent)">◆</span> Frontend</div>
+        <div class="sb-link" onclick="sideF('backend',this)" tabindex="0" role="button"><span style="color:var(--accent-p)">◆</span> Backend</div>
+        <div class="sb-link" onclick="sideF('design',this)" tabindex="0" role="button"><span style="color:var(--accent-g)">◆</span> Design</div>
+        <div class="sb-link" onclick="sideF('bug',this)" tabindex="0" role="button"><span style="color:var(--accent-r)">◆</span> Bugs</div>
+        <div class="sb-link" onclick="sideF('feature',this)" tabindex="0" role="button"><span style="color:var(--accent-y)">◆</span> Features</div>
+      </div>
+      <div class="sb-div"></div>
+      <div class="sb-sec">
+        <div class="sb-lbl">Team (Demo)</div>
+        <div class="tmember">
+          <div class="tav ta-b">AK</div>
+          <div><div class="tname">Ali Khan</div><div class="trole">Frontend</div></div>
+          <div class="tonline"></div>
+        </div>
+        <div class="tmember">
+          <div class="tav ta-p">SR</div>
+          <div><div class="tname">Sara Raza</div><div class="trole">Backend</div></div>
+          <div class="tonline"></div>
+        </div>
+        <div class="tmember">
+          <div class="tav ta-g">ZM</div>
+          <div><div class="tname">Zain Malik</div><div class="trole">Design</div></div>
+          <div class="tonline"></div>
+        </div>
+        <div class="tmember">
+          <div class="tav ta-y">FH</div>
+          <div><div class="tname">Fiza Hassan</div><div class="trole">DevOps</div></div>
+          <div class="tonline"></div>
+        </div>
+        <div class="tmember" style="opacity:.4">
+          <div class="tav ta-r">OM</div>
+          <div><div class="tname">Omar Mirza</div><div class="trole">QA</div></div>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="toolbar" role="toolbar" aria-label="Board controls">
+        <span class="toolbar-title">Sprint Board</span>
+        <div class="sp"></div>
+        <div class="search-wrap" role="search">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input type="search" id="searchQ" placeholder="Search… (Ctrl+K)"
+                 aria-label="Search tasks" oninput="renderAll()">
+        </div>
+        <button class="pf-btn on" id="pf-all" onclick="setPF('all',this)" aria-pressed="true">All</button>
+        <button class="pf-btn" id="pf-high" onclick="setPF('high',this)" aria-pressed="false">🔴 High</button>
+        <button class="pf-btn" id="pf-mid" onclick="setPF('medium',this)" aria-pressed="false">🟡 Mid</button>
+        <button class="btn btn-primary btn-sm" onclick="openModal()" aria-label="Create new task">+ New Task</button>
+      </div>
+
+      <div class="board-area" role="main" aria-label="Task board">
+        <div class="board">
+
+          <div class="col" id="col-todo"
+               ondragover="dov(event)" ondrop="dop(event,'todo')" ondragleave="dlv(event)">
+            <div class="col-hd">
+              <div class="col-label">
+                <div class="cdot" style="background:#4a5068" aria-hidden="true"></div>
+                Todo
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="col-cnt" id="cc-todo" aria-label="Todo count">0</span>
+                <button class="col-add" onclick="openModal('todo')" aria-label="Add todo task">+</button>
+              </div>
+            </div>
+            <div class="col-body" id="cb-todo" role="list" aria-label="Todo tasks"></div>
+            <div class="col-ft">
+              <button class="add-row" onclick="openModal('todo')">+ Add task</button>
+            </div>
+          </div>
+
+          <div class="col" id="col-inprogress"
+               ondragover="dov(event)" ondrop="dop(event,'inprogress')" ondragleave="dlv(event)">
+            <div class="col-hd">
+              <div class="col-label">
+                <div class="cdot" style="background:var(--accent)" aria-hidden="true"></div>
+                In Progress
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="col-cnt" id="cc-inprogress" aria-label="In progress count">0</span>
+                <button class="col-add" onclick="openModal('inprogress')" aria-label="Add in-progress task">+</button>
+              </div>
+            </div>
+            <div class="col-body" id="cb-inprogress" role="list" aria-label="In progress tasks"></div>
+            <div class="col-ft">
+              <button class="add-row" onclick="openModal('inprogress')">+ Add task</button>
+            </div>
+          </div>
+
+          <div class="col" id="col-review"
+               ondragover="dov(event)" ondrop="dop(event,'review')" ondragleave="dlv(event)">
+            <div class="col-hd">
+              <div class="col-label">
+                <div class="cdot" style="background:var(--accent-y)" aria-hidden="true"></div>
+                In Review
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="col-cnt" id="cc-review" aria-label="Review count">0</span>
+                <button class="col-add" onclick="openModal('review')" aria-label="Add review task">+</button>
+              </div>
+            </div>
+            <div class="col-body" id="cb-review" role="list" aria-label="Review tasks"></div>
+            <div class="col-ft">
+              <button class="add-row" onclick="openModal('review')">+ Add task</button>
+            </div>
+          </div>
+
+          <div class="col" id="col-done"
+               ondragover="dov(event)" ondrop="dop(event,'done')" ondragleave="dlv(event)">
+            <div class="col-hd">
+              <div class="col-label">
+                <div class="cdot" style="background:var(--accent-g)" aria-hidden="true"></div>
+                Done
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="col-cnt" id="cc-done" aria-label="Done count">0</span>
+                <button class="col-add" onclick="openModal('done')" aria-label="Add done task">+</button>
+              </div>
+            </div>
+            <div class="col-body" id="cb-done" role="list" aria-label="Done tasks"></div>
+            <div class="col-ft">
+              <button class="add-row" onclick="openModal('done')">+ Add task</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="overlay" id="taskOv" role="dialog" aria-modal="true" aria-labelledby="modalTtl" onclick="ovClick(event)">
+  <div class="modal">
+    <div class="modal-hd">
+      <h2 class="modal-title" id="modalTtl">New Task</h2>
+      <button class="xbtn" onclick="closeModal()" aria-label="Close dialog">✕</button>
+    </div>
+    <div class="frow">
+      <label class="lbl" for="t-title">Task title *</label>
+      <input class="inp" id="t-title" placeholder="What needs to be done?" aria-required="true">
+    </div>
+    <div class="frow">
+      <label class="lbl" for="t-desc">Description</label>
+      <textarea class="ta" id="t-desc" placeholder="Details, acceptance criteria, links…"></textarea>
+    </div>
+    <div class="row2">
+      <div class="frow">
+        <label class="lbl" for="t-assign">Assignee</label>
+        <select class="sel" id="t-assign">
+          <option value="">Unassigned</option>
+          <option value="AK">Ali Khan</option>
+          <option value="SR">Sara Raza</option>
+          <option value="ZM">Zain Malik</option>
+          <option value="FH">Fiza Hassan</option>
+          <option value="OM">Omar Mirza</option>
+        </select>
+      </div>
+      <div class="frow">
+        <label class="lbl" for="t-pri">Priority</label>
+        <select class="sel" id="t-pri">
+          <option value="low">🟢 Low</option>
+          <option value="medium" selected>🟡 Medium</option>
+          <option value="high">🔴 High</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="frow">
+        <label class="lbl" for="t-due">Due date</label>
+        <input class="inp" id="t-due" type="date">
+      </div>
+      <div class="frow">
+        <label class="lbl" for="t-lbl">Label</label>
+        <select class="sel" id="t-lbl">
+          <option value="frontend">Frontend</option>
+          <option value="backend">Backend</option>
+          <option value="design">Design</option>
+          <option value="bug">Bug</option>
+          <option value="feature">Feature</option>
+        </select>
+      </div>
+    </div>
+    <div class="frow">
+      <label class="lbl" for="t-prog">Progress: <span id="progV" aria-live="polite">0</span>%</label>
+      <input type="range" id="t-prog" min="0" max="100" step="1" value="0"
+             oninput="document.getElementById('progV').textContent=this.value"
+             aria-label="Task progress percentage">
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="saveTBtn" onclick="saveTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<div class="conf-ov" id="confOv" role="alertdialog" aria-modal="true" aria-labelledby="confTtl">
+  <div class="conf-box">
+    <h3 id="confTtl">Delete task?</h3>
+    <p>This action cannot be undone. The task will be permanently removed from your board.</p>
+    <div class="conf-ft">
+      <button class="btn btn-ghost btn-sm" onclick="closeConf()">Cancel</button>
+      <button class="btn btn-danger btn-sm" id="confDelBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+'use strict';
+/* ─────────────────────────────────────
+   STORAGE KEYS
+───────────────────────────────────── */
+const TASKS_KEY = 'tf_tasks_v3';
+const USERS_KEY = 'tf_users_v2';
+const SESS_KEY  = 'tf_sess';
+const Q_KEY     = 'tf_queue';
+
+/* ─────────────────────────────────────
+   STORAGE HELPERS
+───────────────────────────────────── */
+const loadJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e) { return null; } };
+const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const loadTasks = () => loadJSON(TASKS_KEY) || [];
+const saveTasks = t  => saveJSON(TASKS_KEY, t);
+const loadUsers = () => loadJSON(USERS_KEY) || {};
+const saveUsers = u  => saveJSON(USERS_KEY, u);
+const getSess   = () => { try { return JSON.parse(sessionStorage.getItem(SESS_KEY) || 'null'); } catch(e) { return null; } };
+const setSess   = u  => sessionStorage.setItem(SESS_KEY, JSON.stringify(u));
+const clearSess = () => sessionStorage.removeItem(SESS_KEY);
+
+/* ─────────────────────────────────────
+   OFFLINE QUEUE (Last-Write-Wins strategy)
+   All mutations timestamped; on reconnect
+   they replay in order. Duplicate opIds skipped.
+───────────────────────────────────── */
+function enqOp(op) {
+  const q = loadJSON(Q_KEY) || [];
+  q.push({ ...op, ts: Date.now(), opId: uid() });
+  saveJSON(Q_KEY, q);
+}
+function getQ()  { return loadJSON(Q_KEY) || []; }
+function clearQ(){ localStorage.removeItem(Q_KEY); }
+
+function replayQueue() {
+  const q = getQ();
+  if (!q.length) return;
+  // For localStorage "backend" replay is already applied — just clear duplicates and confirm
+  const seen = new Set();
+  const uniq = q.filter(op => { if(seen.has(op.opId)) return false; seen.add(op.opId); return true; });
+  // Re-apply any lost ops (idempotent for localStorage)
+  let tasks = loadTasks();
+  uniq.forEach(op => {
+    if (op.type === 'create') { if (!tasks.find(t => t.id === op.docId)) tasks.unshift(op.data); }
+    if (op.type === 'update') { const i = tasks.findIndex(t => t.id === op.docId); if (i > -1) tasks[i] = { ...tasks[i], ...op.data }; }
+    if (op.type === 'delete') { tasks = tasks.filter(t => t.id !== op.docId); }
+  });
+  saveTasks(tasks);
+  STATE.tasks = tasks;
+  clearQ();
+  toast(`${uniq.length} offline change${uniq.length > 1 ? 's' : ''} synced ✅`, 's');
+  renderAll();
+}
+
+/* ─────────────────────────────────────
+   STATE
+───────────────────────────────────── */
+const STATE = {
+  tasks: [],
+  user: null,
+  filter: 'all',
+  pfilt: 'all',
+  dragId: null,
+  editId: null,
+  defCol: 'todo',
+};
+
+/* ─────────────────────────────────────
+   CONSTANTS
+───────────────────────────────────── */
+const AV_CLS = { AK:'ta-b', SR:'ta-p', ZM:'ta-g', FH:'ta-y', OM:'ta-r' };
+const TAG_CLS = { frontend:'tag-b', backend:'tag-p', design:'tag-g', bug:'tag-r', feature:'tag-y' };
+const COL_NAMES = { todo:'Todo', inprogress:'In Progress', review:'In Review', done:'Done' };
+
+/* ─────────────────────────────────────
+   BOOT
+───────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    gid('loader').style.display = 'none';
+    STATE.tasks = loadTasks();
+    const sess = getSess();
+    if (sess) { STATE.user = sess; showApp(); }
+    else       { showAuth(); }
+  }, 500);
+});
+
+/* ─────────────────────────────────────
+   AUTH
+───────────────────────────────────── */
+function showAuth() {
+  gid('authPage').style.display = 'flex';
+  gid('appPage').style.display  = 'none';
+  gid('userBtn').classList.add('hidden');
+  gid('navSignIn').classList.remove('hidden');
+}
+
+function showApp() {
+  gid('authPage').style.display = 'none';
+  gid('appPage').style.display  = 'block';
+  gid('userBtn').classList.remove('hidden');
+  gid('navSignIn').classList.add('hidden');
+  const u = STATE.user;
+  const name = u.displayName || u.username || 'User';
+  const init = name.slice(0, 2).toUpperCase();
+  gid('uavEl').textContent  = init;
+  gid('uname').textContent  = name.split(' ')[0];
+  gid('dname').textContent  = name;
+  gid('drole').textContent  = u.isGuest ? 'Guest session' : 'Local account';
+  if (!STATE.tasks.length) seedDemo();
+  renderAll();
+  updateCounts();
+}
+
+function goHome() {
+  if (STATE.user) return;
+  showAuth();
+}
+
+function enterGuest() {
+  STATE.user = { username: 'guest_' + Date.now(), displayName: 'Guest User', isGuest: true };
+  setSess(STATE.user);
+  showApp();
+  toast('Welcome! Logged in as Guest 👋', 's');
+}
+
+function doLogin() {
+  const u = val('li-u'), p = val('li-p');
+  if (!u || !p) { showE('li-err', 'Please fill all fields'); return; }
+  const users = loadUsers();
+  if (!users[u]) { showE('li-err', 'No account found with that username.'); return; }
+  if (users[u].pwd !== btoa(unescape(encodeURIComponent(p)))) { showE('li-err', 'Incorrect password.'); return; }
+  hideE('li-err');
+  STATE.user = { username: u, displayName: users[u].name };
+  setSess(STATE.user);
+  showApp();
+  toast(`Welcome back, ${users[u].name.split(' ')[0]}! 👋`, 's');
+}
+
+function doSignup() {
+  const fn = val('su-fn'), ln = val('su-ln'), u = val('su-u'), p = val('su-p');
+  if (!fn || !u || !p) { showE('su-err', 'Please fill all required fields.'); return; }
+  if (p.length < 6)    { showE('su-err', 'Password must be at least 6 characters.'); return; }
+  if (!/^[a-zA-Z0-9_]+$/.test(u)) { showE('su-err', 'Username can only contain letters, numbers, underscores.'); return; }
+  const users = loadUsers();
+  if (users[u])        { showE('su-err', 'This username is already taken.'); return; }
+  users[u] = { name: `${fn} ${ln}`.trim(), pwd: btoa(unescape(encodeURIComponent(p))) };
+  saveUsers(users);
+  hideE('su-err');
+  STATE.user = { username: u, displayName: `${fn} ${ln}`.trim() };
+  setSess(STATE.user);
+  showApp();
+  toast(`Account created! Welcome, ${fn} 🎉`, 's');
+}
+
+function doLogout() {
+  clearSess();
+  STATE.user  = null;
+  STATE.tasks = [];
+  closeMenu();
+  showAuth();
+  toast('Signed out successfully', 'i');
+}
+
+function swV(v) {
+  gid('loginV').classList.toggle('hidden',  v !== 'login');
+  gid('signupV').classList.toggle('hidden', v !== 'signup');
+  hideE('li-err'); hideE('su-err');
+}
+
+function toggleDrop() {
+  const d = gid('udrop');
+  const btn = gid('userBtn');
+  const open = d.classList.toggle('open');
+  btn.setAttribute('aria-expanded', open);
+}
+function closeMenu() { gid('udrop').classList.remove('open'); gid('userBtn').setAttribute('aria-expanded', 'false'); }
+document.addEventListener('click', e => { if (!e.target.closest('#userBtn') && !e.target.closest('#udrop')) closeMenu(); });
+
+/* ─────────────────────────────────────
+   DEMO SEED DATA
+───────────────────────────────────── */
+function seedDemo() {
+  const fwd = d => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().split('T')[0]; };
+  const now = Date.now();
+  STATE.tasks = [
+    { id:uid(), title:'Setup project repository & CI pipeline',   description:'Init git, GitHub Actions, branch protection rules', status:'done',       priority:'high',   assignee:'FH', label:'backend',  dueDate:fwd(-6), progress:100, createdAt:now-9e5 },
+    { id:uid(), title:'Design component system & tokens',         description:'Colors, typography, spacing, dark mode tokens',      status:'done',       priority:'medium', assignee:'ZM', label:'design',   dueDate:fwd(-4), progress:100, createdAt:now-8e5 },
+    { id:uid(), title:'Implement Kanban board with drag & drop',  description:'HTML5 drag API, optimistic updates, column ordering', status:'inprogress', priority:'high',   assignee:'AK', label:'frontend', dueDate:fwd(1),  progress:75,  createdAt:now-7e5 },
+    { id:uid(), title:'User authentication (sign up / log in)',   description:'LocalStorage-based auth with hashed passwords',       status:'inprogress', priority:'high',   assignee:'SR', label:'backend',  dueDate:fwd(2),  progress:60,  createdAt:now-6e5 },
+    { id:uid(), title:'Offline queue with conflict resolution',   description:'Last-write-wins strategy, IndexedDB queue, replay on reconnect', status:'inprogress', priority:'medium', assignee:'SR', label:'backend', dueDate:fwd(3), progress:35, createdAt:now-5e5 },
+    { id:uid(), title:'WCAG 2.1 AA accessibility audit',         description:'Keyboard navigation, ARIA labels, contrast ratios',   status:'review',     priority:'medium', assignee:'ZM', label:'design',   dueDate:fwd(-1), progress:90,  createdAt:now-4e5 },
+    { id:uid(), title:'Unit tests — 70%+ business logic coverage',description:'Jest tests on filters, queue, date helpers',          status:'review',     priority:'medium', assignee:'OM', label:'backend',  dueDate:fwd(0),  progress:80,  createdAt:now-3e5 },
+    { id:uid(), title:'Performance optimisation (Lighthouse ≥80)',description:'FCP < 2s on 3G, lazy loading, no layout shifts',      status:'todo',       priority:'high',   assignee:'AK', label:'frontend', dueDate:fwd(4),  progress:0,   createdAt:now-2e5 },
+    { id:uid(), title:'Filter & search tasks by status/assignee', description:'Multi-filter UI with URL params',                     status:'todo',       priority:'medium', assignee:'AK', label:'frontend', dueDate:fwd(5),  progress:0,   createdAt:now-1e5 },
+    { id:uid(), title:'README — setup, architecture, AI disclosure', description:'Cover setup steps, conflict strategy, known limitations', status:'todo', priority:'low', assignee:'ZM', label:'feature', dueDate:fwd(7), progress:0, createdAt:now },
+  ];
+  saveTasks(STATE.tasks);
+}
+
+/* ─────────────────────────────────────
+   RENDER
+───────────────────────────────────── */
+function renderAll() {
+  ['todo', 'inprogress', 'review', 'done'].forEach(renderCol);
+  updateCounts();
+}
+
+function renderCol(status) {
+  const q  = (gid('searchQ') || {}).value || '';
+  const ql = q.toLowerCase();
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+
+  const vis = STATE.tasks.filter(t => {
+    if (t.status !== status) return false;
+    // priority filter
+    if (STATE.pfilt !== 'all' && t.priority !== STATE.pfilt) return false;
+    // sidebar filter
+    if (STATE.filter === 'overdue') {
+      if (!t.dueDate || new Date(t.dueDate) >= now || t.status === 'done') return false;
+    }
+    if (STATE.filter === 'today') {
+      if (!t.dueDate) return false;
+      const diff = Math.ceil((new Date(t.dueDate) - now) / 864e5);
+      if (diff < 0 || diff > 1) return false;
+    }
+    if (['frontend','backend','design','bug','feature'].includes(STATE.filter) && t.label !== STATE.filter) return false;
+    // search
+    if (ql && !t.title.toLowerCase().includes(ql) && !(t.description || '').toLowerCase().includes(ql)) return false;
+    return true;
+  });
+
+  const cb = gid('cb-' + status);
+  gid('cc-' + status).textContent = vis.length;
+  cb.innerHTML = vis.length
+    ? vis.map(cardHTML).join('')
+    : `<div class="empty-state">No tasks here</div>`;
+
+  cb.querySelectorAll('.card').forEach(el => {
+    el.addEventListener('dragstart', e => {
+      STATE.dragId = el.dataset.id;
+      setTimeout(() => el.classList.add('dragging'), 0);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+  });
+}
+
+function cardHTML(t) {
+  const dc  = dueClass(t.dueDate);
+  const dl  = t.dueDate ? fmtDate(t.dueDate) : '';
+  const lc  = TAG_CLS[t.label]  || 'tag-b';
+  const avc = t.assignee ? AV_CLS[t.assignee] : null;
+  const acc = t.priority === 'high' ? 'var(--accent-r)' : t.priority === 'medium' ? 'var(--accent-y)' : 'var(--accent-g)';
+
+  const avHTML = avc
+    ? `<div class="mini-av ${avc}" style="width:20px;height:20px;font-size:.54rem;border:1.5px solid var(--bg2)" title="${t.assignee}">${t.assignee}</div>`
+    : `<span style="font-size:.65rem;color:var(--text2)">Unassigned</span>`;
+
+  const progHTML = t.progress > 0
+    ? `<div class="prog-row">
+        <div class="prog-bar"><div class="prog-fill" style="width:${t.progress}%;background:${t.progress >= 100 ? 'var(--accent-g)' : 'var(--accent)'}"></div></div>
+        <div class="prog-txt">${t.progress}%</div>
+       </div>`
+    : '';
+
+  return `<div class="card" data-id="${t.id}" draggable="true" role="listitem" aria-label="${esc(t.title)}">
+    <div class="card-accent" style="background:${acc}" aria-hidden="true"></div>
+    <div class="card-labels">
+      <span class="tag ${lc}">${t.label}</span>
+      ${t.priority === 'high' ? '<span class="tag tag-r">high</span>' : ''}
+    </div>
+    <div class="card-title">${esc(t.title)}</div>
+    ${progHTML}
+    <div class="card-ft">
+      <div class="assignee-chip">${avHTML}</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        ${dl ? `<span class="due-lbl ${dc}" title="Due date">⊙ ${dl}</span>` : ''}
+        <div class="card-acts" role="group" aria-label="Task actions">
+          <button class="ic" onclick="openEdit('${t.id}')" aria-label="Edit task">✎</button>
+          <button class="ic del" onclick="confirmDel('${t.id}')" aria-label="Delete task">✕</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ─────────────────────────────────────
+   SIDEBAR COUNTS
+───────────────────────────────────── */
+function updateCounts() {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  gid('cnt-all').textContent   = STATE.tasks.length;
+  gid('cnt-over').textContent  = STATE.tasks.filter(t => t.dueDate && new Date(t.dueDate) < now && t.status !== 'done').length;
+  gid('cnt-today').textContent = STATE.tasks.filter(t => {
+    if (!t.dueDate) return false;
+    const d = Math.ceil((new Date(t.dueDate) - now) / 864e5);
+    return d >= 0 && d <= 1;
+  }).length;
+}
+
+/* ─────────────────────────────────────
+   DRAG & DROP
+───────────────────────────────────── */
+function dov(e) {
+  e.preventDefault();
+  e.currentTarget.querySelector('.col-body').classList.add('dover');
+  e.currentTarget.classList.add('drag-active');
+}
+function dlv(e) {
+  e.currentTarget.querySelector('.col-body').classList.remove('dover');
+  e.currentTarget.classList.remove('drag-active');
+}
+function dop(e, status) {
+  e.preventDefault();
+  e.currentTarget.querySelector('.col-body').classList.remove('dover');
+  e.currentTarget.classList.remove('drag-active');
+  if (!STATE.dragId) return;
+  const t = STATE.tasks.find(x => x.id === STATE.dragId);
+  if (!t || t.status === status) { STATE.dragId = null; return; }
+  t.status = status;
+  saveTasks(STATE.tasks);
+  if (!navigator.onLine) enqOp({ type: 'update', docId: t.id, data: { status, updatedAt: Date.now() } });
+  renderAll();
+  toast(`Moved to "${COL_NAMES[status]}"`, 'i');
+  STATE.dragId = null;
+}
+
+/* ─────────────────────────────────────
+   FILTERS
+───────────────────────────────────── */
+function sideF(f, el) {
+  STATE.filter = f;
+  document.querySelectorAll('.sb-link').forEach(i => { i.classList.remove('on'); i.setAttribute('aria-pressed', 'false'); });
+  el.classList.add('on'); el.setAttribute('aria-pressed', 'true');
+  renderAll();
+}
+function setPF(f, el) {
+  STATE.pfilt = f;
+  document.querySelectorAll('.pf-btn').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+  el.classList.add('on'); el.setAttribute('aria-pressed', 'true');
+  renderAll();
+}
+
+/* ─────────────────────────────────────
+   MODAL
+───────────────────────────────────── */
+function openModal(col) {
+  STATE.defCol = col || 'todo'; STATE.editId = null;
+  const d = new Date(); d.setDate(d.getDate() + 7);
+  gid('t-title').value   = '';
+  gid('t-desc').value    = '';
+  gid('t-assign').value  = '';
+  gid('t-pri').value     = 'medium';
+  gid('t-due').value     = d.toISOString().split('T')[0];
+  gid('t-lbl').value     = 'frontend';
+  gid('t-prog').value    = 0;
+  gid('progV').textContent = '0';
+  gid('t-title').classList.remove('err');
+  gid('modalTtl').textContent  = 'New Task';
+  gid('saveTBtn').textContent  = 'Create Task';
+  gid('taskOv').classList.add('open');
+  setTimeout(() => gid('t-title').focus(), 180);
+}
+
+function openEdit(id) {
+  const t = STATE.tasks.find(x => x.id === id); if (!t) return;
+  STATE.editId = id;
+  gid('t-title').value     = t.title || '';
+  gid('t-desc').value      = t.description || '';
+  gid('t-assign').value    = t.assignee || '';
+  gid('t-pri').value       = t.priority || 'medium';
+  gid('t-due').value       = t.dueDate || '';
+  gid('t-lbl').value       = t.label || 'frontend';
+  gid('t-prog').value      = t.progress || 0;
+  gid('progV').textContent = t.progress || 0;
+  gid('t-title').classList.remove('err');
+  gid('modalTtl').textContent = 'Edit Task';
+  gid('saveTBtn').textContent = 'Save Changes';
+  gid('taskOv').classList.add('open');
+  setTimeout(() => gid('t-title').focus(), 180);
+}
+
+/* ─────────────────────────────────────
+   CLOSE MODALS
+───────────────────────────────────── */
+function closeModal() { gid('taskOv').classList.remove('open'); STATE.editId = null; }
+function ovClick(e)   { if (e.target === gid('taskOv')) closeModal(); }
+
+function saveTask() {
+  const title = gid('t-title').value.trim();
+  if (!title) { gid('t-title').classList.add('err'); gid('t-title').focus(); return; }
+  gid('t-title').classList.remove('err');
+  const data = {
+    title,
+    description: gid('t-desc').value.trim(),
+    priority:    gid('t-pri').value,
+    assignee:    gid('t-assign').value,
+    label:       gid('t-lbl').value,
+    dueDate:     gid('t-due').value,
+    progress:    parseInt(gid('t-prog').value, 10) || 0,
+    updatedAt:   Date.now(),
+  };
+  if (STATE.editId) {
+    const i = STATE.tasks.findIndex(x => x.id === STATE.editId);
+    if (i > -1) STATE.tasks[i] = { ...STATE.tasks[i], ...data };
+    if (!navigator.onLine) enqOp({ type: 'update', docId: STATE.editId, data });
+    toast('Task updated ✅', 's');
+  } else {
+    const t = { id: uid(), status: STATE.defCol, createdAt: Date.now(), ...data };
+    STATE.tasks.unshift(t);
+    if (!navigator.onLine) enqOp({ type: 'create', docId: t.id, data: t });
+    toast('Task created! 🎉', 's');
+  }
+  saveTasks(STATE.tasks);
+  closeModal();
+  renderAll();
+}
+
+/* ─────────────────────────────────────
+   DELETE
+───────────────────────────────────── */
+let _pendDel = null;
+function confirmDel(id) {
+  _pendDel = id;
+  gid('confOv').classList.add('open');
+  gid('confDelBtn').onclick = () => {
+    STATE.tasks = STATE.tasks.filter(t => t.id !== _pendDel);
+    saveTasks(STATE.tasks);
+    if (!navigator.onLine) enqOp({ type: 'delete', docId: _pendDel });
+    toast('Task deleted', 'i');
+    renderAll();
+    closeConf();
+  };
+}
+function closeConf() { gid('confOv').classList.remove('open'); _pendDel = null; }
+
+/* ─────────────────────────────────────
+   OFFLINE
+───────────────────────────────────── */
+window.addEventListener('offline', () => {
+  gid('offBar').classList.add('show');
+  gid('liveText').textContent = 'Offline';
+  gid('liveBadge').style.background = 'rgba(255,184,48,.08)';
+  gid('liveBadge').style.borderColor = 'rgba(255,184,48,.2)';
+  gid('liveBadge').style.color = 'var(--accent-y)';
+  gid('ldot') && (gid('ldot').style.background = 'var(--accent-y)');
+  toast('You are offline — changes saved locally', 'w');
+});
+window.addEventListener('online', () => {
+  gid('offBar').classList.remove('show');
+  gid('liveText').textContent = 'Live';
+  gid('liveBadge').style.background = '';
+  gid('liveBadge').style.borderColor = '';
+  gid('liveBadge').style.color = '';
+  toast('Back online! Syncing…', 's');
+  replayQueue();
+});
+
+/* ─────────────────────────────────────
+   TOASTS
+───────────────────────────────────── */
+function toast(msg, type = 'i') {
+  const icons = { s: '✓', i: '●', w: '⚠', e: '✕' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span aria-hidden="true">${icons[type]}</span> ${msg}`;
+  gid('toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; }, 3000);
+  setTimeout(() => el.remove(), 3350);
+}
+
+/* ─────────────────────────────────────
+   HELPERS
+───────────────────────────────────── */
+function uid()    { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function gid(id)  { return document.getElementById(id); }
+function val(id)  { return (document.getElementById(id) || {}).value || ''; }
+function esc(s)   { return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function showE(id, msg) { const e = gid(id); e.textContent = msg; e.classList.add('show'); }
+function hideE(id)      { gid(id).classList.remove('show'); }
+
+function dueClass(d) {
+  if (!d) return '';
+  const diff = Math.ceil((new Date(d) - new Date().setHours(0,0,0,0)) / 864e5);
+  return diff < 0 ? 'over' : diff <= 2 ? 'soon' : '';
+}
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/* ─────────────────────────────────────
+   KEYBOARD SHORTCUTS
+───────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape')                    { closeModal(); closeConf(); closeMenu(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); gid('searchQ')?.focus(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'n' && gid('appPage').style.display !== 'none') {
+    e.preventDefault(); openModal();
+  }
+  if (e.key === 'Enter') {
+    if (gid('taskOv').classList.contains('open') && document.activeElement.id !== 't-desc') saveTask();
+    if (gid('loginV')  && !gid('loginV').classList.contains('hidden')  && document.activeElement.tagName === 'INPUT') doLogin();
+    if (gid('signupV') && !gid('signupV').classList.contains('hidden') && document.activeElement.tagName === 'INPUT') doSignup();
+  }
+  // Keyboard: sidebar links and user-btn
+  if (e.key === 'Enter' && e.target.classList.contains('sb-link')) e.target.click();
+  if (e.key === 'Enter' && e.target.id === 'userBtn') toggleDrop();
+});
+
+/* ─────────────────────────────────────
+   UNIT TESTS  →  open console → runTests()
+───────────────────────────────────── */
+function runTests() {
+  let p = 0, f = 0;
+  const ok = (name, cond) => { if (cond) { console.log('✅', name); p++; } else { console.error('❌', name); f++; } };
+
+  // dueClass
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  const tom  = new Date(); tom.setDate(tom.getDate() + 1);
+  const far  = new Date(); far.setDate(far.getDate() + 10);
+  ok('dueClass: overdue', dueClass(yest.toISOString().split('T')[0]) === 'over');
+  ok('dueClass: soon',    dueClass(tom.toISOString().split('T')[0])  === 'soon');
+  ok('dueClass: normal',  dueClass(far.toISOString().split('T')[0])  === '');
+  ok('dueClass: empty',   dueClass(null) === '');
+
+  // fmtDate
+  ok('fmtDate returns string', typeof fmtDate('2025-06-15') === 'string');
+  ok('fmtDate has month',      fmtDate('2025-06-15').includes('Jun'));
+
+  // esc (XSS prevention)
+  ok('esc XSS script',   esc('<script>') !== '<script>');
+  ok('esc XSS quote',    esc('"hello"').includes('&quot;'));
+  ok('esc normal text',  esc('Hello World') === 'Hello World');
+
+  // uid
+  ok('uid unique',       uid() !== uid());
+  ok('uid is string',    typeof uid() === 'string');
+  ok('uid length > 5',   uid().length > 5);
+
+  // offline queue
+  clearQ();
+  enqOp({ type: 'create', docId: 'abc', data: { title: 'test' } });
+  ok('queue enqueue length 1', getQ().length === 1);
+  ok('queue has opId',         !!getQ()[0].opId);
+  ok('queue has ts',           typeof getQ()[0].ts === 'number');
+  enqOp({ type: 'update', docId: 'abc', data: { status: 'done' } });
+  ok('queue length 2',         getQ().length === 2);
+  clearQ();
+  ok('queue cleared',          getQ().length === 0);
+
+  // auth: password encoding
+  const pwd = 'testpass';
+  const enc = btoa(unescape(encodeURIComponent(pwd)));
+  ok('password encodes to string', typeof enc === 'string');
+  ok('password is not plaintext',  enc !== pwd);
+
+  console.log(`\n📋 Results: ${p} passed, ${f} failed`);
+}
+
+console.log('TaskFlow v1.0 ready.');
+console.log('▸ Run runTests() to execute 17 unit tests.');
+console.log('▸ Shortcuts: Ctrl+N (new task), Ctrl+K (search), Esc (close)');
+</script>
+</body>
+</html>
